@@ -1,0 +1,299 @@
+=====================================================================
+ COMANDOS PARA CREAR EL REPOSITORIO DE GITHUB - PRÁCTICAS DOCKER
+ Autor: Michael Cedano | Matrícula: 2026-1811
+ Entorno: RHEL en VMware
+=====================================================================
+
+ANTES DE EMPEZAR, REEMPLAZA ESTOS VALORES EN LOS COMANDOS:
+  TU_USUARIO_GITHUB   -> tu nombre de usuario de GitHub
+  TU_CORREO           -> el correo de tu cuenta de GitHub
+  Nombre del repo     -> docker-practicas (puedes cambiarlo, pero usa el
+                         mismo nombre en GitHub y en el comando remote)
+
+Estructura final del repositorio:
+
+  docker-practicas/
+  ├── README.md
+  ├── practica1-nginx/
+  │   ├── README.md
+  │   └── index.html
+  ├── practica2-portainer/
+  │   └── README.md
+  └── practica3-wordpress/
+      ├── README.md
+      └── docker-compose.yml
+
+Los archivos index.html y docker-compose.yml se copian de los que ya
+creaste en las prácticas (/home/website/index.html y
+~/wordpress/docker-compose.yml). Si los borraste, avísame y los
+recreamos.
+
+
+=====================================================================
+ PASO 0: PREPARACIÓN (se hace una sola vez)
+=====================================================================
+
+--- 0.1 Instalar git ---
+sudo dnf install -y git
+git --version
+
+--- 0.2 Configurar tu identidad ---
+git config --global user.name "Michael Cedano"
+git config --global user.email "TU_CORREO"
+git config --global init.defaultBranch main
+git config --global --list
+
+--- 0.3 Crear el repositorio vacío en GitHub (se hace en el navegador) ---
+  1. Entra a https://github.com e inicia sesión.
+  2. Botón "+" arriba a la derecha -> "New repository".
+  3. Repository name: docker-practicas
+  4. Elige Public o Private según pida tu profesor.
+  5. NO marques "Add a README", ".gitignore" ni "license"
+     (el repo debe quedar vacío para evitar conflictos al subir).
+  6. Pulsa "Create repository".
+
+--- 0.4 Autenticación ---
+GitHub no acepta la contraseña de tu cuenta al hacer push por HTTPS;
+pide un Personal Access Token (PAT) o usar SSH.
+
+  OPCIÓN A: HTTPS con token (la más rápida)
+    1. GitHub -> tu foto -> Settings -> Developer settings ->
+       Personal access tokens -> genera un token con permiso de
+       escritura sobre repositorios ("repo" en los tokens clásicos).
+    2. Copia el token (solo se muestra una vez).
+    3. Cuando git pida la contraseña al hacer push, pega el token.
+    (El nombre exacto de los menús puede variar; si no los encuentras,
+    busca "personal access token" en la ayuda de GitHub.)
+
+  OPCIÓN B: SSH
+    ssh-keygen -t ed25519 -C "TU_CORREO"
+    cat ~/.ssh/id_ed25519.pub
+    # Copia la salida y pégala en GitHub -> Settings ->
+    # SSH and GPG keys -> New SSH key.
+    ssh -T git@github.com
+    # Con SSH, usa en el paso 1.5 esta URL en lugar de la de HTTPS:
+    #   git@github.com:TU_USUARIO_GITHUB/docker-practicas.git
+
+
+=====================================================================
+ PRÁCTICA 1: DOCKER + NGINX
+=====================================================================
+
+--- 1.1 Crear la carpeta del proyecto y la de la práctica 1 ---
+mkdir -p ~/docker-practicas/practica1-nginx
+cd ~/docker-practicas
+
+--- 1.2 Inicializar el repositorio local ---
+git init
+git branch -M main
+
+--- 1.3 Copiar el index.html de la práctica ---
+cp /home/website/index.html ~/docker-practicas/practica1-nginx/index.html
+ls practica1-nginx
+
+--- 1.4 Crear el README de la práctica 1 ---
+cat > practica1-nginx/README.md <<'EOF'
+# Práctica 1: Instalación y configuración de Docker
+
+Despliegue de un servidor web NGINX en un contenedor Docker, con el
+puerto 8888 del host redirigido al puerto 80 del contenedor y un
+volumen persistente.
+
+## Comandos utilizados
+
+```bash
+# Verificar Docker
+sudo docker --version
+sudo systemctl status docker --no-pager
+
+# Descargar la imagen de NGINX desde Docker Hub
+sudo docker pull nginx
+sudo docker images
+
+# Crear el contenedor (puerto 8888 -> 80, volumen /home/website)
+sudo mkdir -p /home/website
+sudo docker run -d --name nginx-web -p 8888:80 -v /home/website:/usr/share/nginx/html nginx
+sudo docker ps
+
+# Copiar la página al volumen persistente
+sudo cp index.html /home/website/
+```
+
+## Verificación
+
+Abrir en el navegador: http://127.0.0.1:8888
+EOF
+
+--- 1.5 Conectar con GitHub (solo la primera vez) ---
+git remote add origin https://github.com/TU_USUARIO_GITHUB/docker-practicas.git
+git remote -v
+
+--- 1.6 Guardar y subir la práctica 1 ---
+git add practica1-nginx
+git commit -m "Práctica 1: Docker y NGINX con volumen persistente"
+git push -u origin main
+# Pide usuario y contraseña: en contraseña pega tu token (opción A).
+
+
+=====================================================================
+ PRÁCTICA 2: PORTAINER
+=====================================================================
+
+--- 2.1 Crear la carpeta de la práctica 2 ---
+mkdir -p ~/docker-practicas/practica2-portainer
+cd ~/docker-practicas
+
+--- 2.2 Crear el README de la práctica 2 ---
+cat > practica2-portainer/README.md <<'EOF'
+# Práctica 2: Instalación de Portainer
+
+Portainer es una interfaz web para administrar Docker. Se despliega
+como un contenedor y se conecta al Docker Engine local mediante el
+socket de Docker.
+
+## Comandos utilizados
+
+```bash
+# Crear el volumen de datos de Portainer
+sudo docker volume create portainer_data
+
+# Crear el contenedor (puertos 8000 y 9443 mapeados al host)
+sudo docker run -d -p 8000:8000 -p 9443:9443 --name portainer --restart=always \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v portainer_data:/data \
+  portainer/portainer-ce:lts
+
+# Verificar
+sudo docker ps
+
+# Obtener el token de configuración inicial
+sudo docker logs portainer 2>&1 | grep setup_token
+```
+
+## Verificación
+
+1. Abrir https://127.0.0.1:9443 y aceptar el certificado autofirmado.
+2. Introducir el token, crear el usuario administrador y seleccionar
+   el entorno local.
+3. En Containers, detener el contenedor `nginx-web` y comprobar que
+   http://127.0.0.1:8888 deja de responder.
+EOF
+
+--- 2.3 Guardar y subir la práctica 2 ---
+git add practica2-portainer
+git commit -m "Práctica 2: Instalación de Portainer"
+git push
+
+
+=====================================================================
+ PRÁCTICA 3: WORDPRESS CON DOCKER COMPOSE
+=====================================================================
+
+--- 3.1 Crear la carpeta de la práctica 3 ---
+mkdir -p ~/docker-practicas/practica3-wordpress
+cd ~/docker-practicas
+
+--- 3.2 Copiar el docker-compose.yml ---
+cp ~/wordpress/docker-compose.yml ~/docker-practicas/practica3-wordpress/docker-compose.yml
+ls practica3-wordpress
+
+--- 3.3 Crear el README de la práctica 3 ---
+cat > practica3-wordpress/README.md <<'EOF'
+# Práctica 3: Despliegue de WordPress con Docker Compose
+
+Despliegue de WordPress y una base de datos MySQL mediante un único
+archivo `docker-compose.yml`, con variables de entorno y volúmenes
+persistentes.
+
+## Comandos utilizados
+
+```bash
+# Verificar Docker Compose (instalado como plugin de Docker)
+sudo docker compose version
+
+# Desplegar los contenedores (desde la carpeta con el docker-compose.yml)
+sudo docker compose up -d
+
+# Verificar
+sudo docker compose ps
+```
+
+## Verificación
+
+Abrir http://127.0.0.1:8080 y completar la instalación de WordPress
+(idioma, título del sitio, usuario, contraseña y correo).
+
+## Nota
+
+Las contraseñas del docker-compose.yml son valores de práctica, no
+deben usarse en un entorno real.
+EOF
+
+--- 3.4 Guardar y subir la práctica 3 ---
+git add practica3-wordpress
+git commit -m "Práctica 3: WordPress con Docker Compose"
+git push
+
+
+=====================================================================
+ CIERRE: README PRINCIPAL DEL REPOSITORIO
+=====================================================================
+
+--- 4.1 Crear el README de la raíz ---
+cd ~/docker-practicas
+cat > README.md <<'EOF'
+# Prácticas de Docker
+
+Autor: Michael Cedano
+Matrícula: 2026-1811
+
+Prácticas realizadas sobre RHEL en una máquina virtual de VMware.
+
+| Práctica | Tema | Carpeta |
+|---|---|---|
+| 1 | Instalación de Docker y servidor NGINX | `practica1-nginx` |
+| 2 | Instalación de Portainer | `practica2-portainer` |
+| 3 | WordPress con Docker Compose | `practica3-wordpress` |
+EOF
+
+--- 4.2 Guardar y subir ---
+git add README.md
+git commit -m "README principal del repositorio"
+git push
+
+
+=====================================================================
+ VERIFICACIÓN Y COMANDOS ÚTILES
+=====================================================================
+
+# Ver el estado de los archivos (debe decir "nothing to commit")
+git status
+
+# Ver el historial de commits
+git log --oneline
+
+# Ver la estructura de carpetas creada
+ls -R ~/docker-practicas
+
+# Si cambias algo después y quieres actualizarlo en GitHub
+git add .
+git commit -m "Describe el cambio"
+git push
+
+# Comprobar en el navegador:
+#   https://github.com/TU_USUARIO_GITHUB/docker-practicas
+
+=====================================================================
+ SI ALGO FALLA
+=====================================================================
+- "Authentication failed" al hacer push: estás usando la contraseña de
+  la cuenta; usa el token (Opción A) o configura SSH (Opción B).
+- "remote origin already exists": ya hiciste el paso 1.5; sáltalo.
+- "failed to push some refs": marcaste README/license al crear el
+  repo en GitHub; el repo no está vacío. Soluciónalo con:
+    git pull origin main --allow-unrelated-histories
+    git push -u origin main
+- "No such file or directory" en un cp: el archivo no está en la ruta
+  indicada; verifica con ls antes de copiar.
+- "nothing to commit": ya guardaste esos cambios; continúa con el
+  siguiente paso.
